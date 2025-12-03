@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: SEE LICENSE IN LICENSE
+pragma solidity ^0.8.24;
+
+import {Script} from "forge-std/Script.sol";
+import {TokenPool} from "@ccip/contracts/src/v0.8/ccip/pools/TokenPool.sol";
+import {RateLimiter} from "@ccip/contracts/src/v0.8/ccip/libraries/RateLimiter.sol";
+
+contract ConfigureTokenPool is Script {
+    function run(
+        address localPool,
+        uint64 remoteChainSelector,
+        address remotePool,
+        address remoteToken,
+        bool outBoundRateLimiterIsEnabled,
+        uint128 outBoundRateLimiterCapacity,
+        uint128 outBoundRateLimiterRate,
+        bool inBoundRateLimiterIsEnabled,
+        uint128 inBoundRateLimiterCapacity,
+        uint128 inBoundRateLimiterRate
+    ) external {
+        vm.startBroadcast();
+        bytes[] memory remotePoolAddresses = new bytes[](1);
+        remotePoolAddresses[0] = abi.encode(remotePool);
+        TokenPool.ChainUpdate[] memory chainsToAdd = new TokenPool.ChainUpdate[](1);
+        chainsToAdd[0] = TokenPool.ChainUpdate({
+            remoteChainSelector: remoteChainSelector,
+            remotePoolAddresses: remotePoolAddresses,
+            remoteTokenAddress: abi.encode(remoteToken),
+            outboundRateLimiterConfig: RateLimiter.Config({
+                isEnabled: outBoundRateLimiterIsEnabled,
+                capacity: outBoundRateLimiterCapacity,
+                rate: outBoundRateLimiterRate
+            }),
+            inboundRateLimiterConfig: RateLimiter.Config({
+                isEnabled: inBoundRateLimiterIsEnabled,
+                capacity: inBoundRateLimiterCapacity,
+                rate: inBoundRateLimiterRate
+            })
+        });
+        TokenPool(localPool).applyChainUpdates(new uint64[](0), chainsToAdd);
+        vm.stopBroadcast();
+    }
+}
